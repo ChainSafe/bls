@@ -1,6 +1,6 @@
 import {PublicKeyType} from "bls-eth-wasm";
 import {getContext} from "./context.js";
-import {bytesToHex, hexToBytes, isZeroUint8Array, validateBytes} from "../helpers/index.js";
+import {bytesToHex, hexToBytes, validateBytes} from "../helpers/index.js";
 import {PointFormat, PublicKey as IPublicKey, PublicKeyArg} from "../types.js";
 import {EmptyAggregateError, InvalidLengthError, ZeroPublicKeyError} from "../errors.js";
 import {PUBLIC_KEY_LENGTH_COMPRESSED, PUBLIC_KEY_LENGTH_UNCOMPRESSED} from "../constants.js";
@@ -19,14 +19,12 @@ export class PublicKey implements IPublicKey {
   static fromBytes(bytes: Uint8Array): PublicKey {
     const context = getContext();
     const publicKey = new context.PublicKey();
-    if (!isZeroUint8Array(bytes)) {
-      if (bytes.length === PUBLIC_KEY_LENGTH_COMPRESSED) {
-        publicKey.deserialize(bytes);
-      } else if (bytes.length === PUBLIC_KEY_LENGTH_UNCOMPRESSED) {
-        publicKey.deserializeUncompressed(bytes);
-      } else {
-        throw new InvalidLengthError("PublicKey", bytes.length);
-      }
+    if (bytes.length === PUBLIC_KEY_LENGTH_COMPRESSED) {
+      publicKey.deserialize(bytes);
+    } else if (bytes.length === PUBLIC_KEY_LENGTH_UNCOMPRESSED) {
+      publicKey.deserializeUncompressed(bytes);
+    } else {
+      throw new InvalidLengthError("PublicKey", bytes.length);
     }
     return new PublicKey(publicKey);
   }

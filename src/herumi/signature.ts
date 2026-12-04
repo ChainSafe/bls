@@ -1,10 +1,12 @@
 import type {SignatureType} from "bls-eth-wasm";
 import {getContext} from "./context.js";
 import {PublicKey} from "./publicKey.js";
-import {bytesToHex, concatUint8Arrays, hexToBytes, isZeroUint8Array, validateBytes} from "../helpers/index.js";
+import {bytesToHex, concatUint8Arrays, hexToBytes, validateBytes} from "../helpers/index.js";
 import {SignatureSet, PointFormat, Signature as ISignature, CoordType, PublicKeyArg, SignatureArg} from "../types.js";
 import {EmptyAggregateError, InvalidLengthError, InvalidOrderError} from "../errors.js";
 import {SIGNATURE_LENGTH_COMPRESSED, SIGNATURE_LENGTH_UNCOMPRESSED} from "../constants.js";
+
+const MESSAGE_LENGTH = 32;
 
 export class Signature implements ISignature {
   readonly value: SignatureType;
@@ -24,15 +26,12 @@ export class Signature implements ISignature {
   static fromBytes(bytes: Uint8Array, _type?: CoordType, _validate = true): Signature {
     const context = getContext();
     const signature = new context.Signature();
-    if (!isZeroUint8Array(bytes)) {
-      if (bytes.length === SIGNATURE_LENGTH_COMPRESSED) {
-        signature.deserialize(bytes);
-      } else if (bytes.length === SIGNATURE_LENGTH_UNCOMPRESSED) {
-        signature.deserializeUncompressed(bytes);
-      } else {
-        throw new InvalidLengthError("Signature", bytes.length);
-      }
+    if (bytes.length === SIGNATURE_LENGTH_COMPRESSED) {
       signature.deserialize(bytes);
+    } else if (bytes.length === SIGNATURE_LENGTH_UNCOMPRESSED) {
+      signature.deserializeUncompressed(bytes);
+    } else {
+      throw new InvalidLengthError("Signature", bytes.length);
     }
     return new Signature(signature);
   }
@@ -98,6 +97,10 @@ export class Signature implements ISignature {
     }
 
     validateBytes(messages, "message");
+
+    if (messages.some((message) => message.length !== MESSAGE_LENGTH)) {
+      return false;
+    }
 
     return this.value.aggregateVerifyNoCheck(
       publicKeys.map(PublicKey.convertToPublicKeyType),
