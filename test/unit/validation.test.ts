@@ -1,5 +1,5 @@
 import {expect} from "chai";
-import {IBls, SignatureSet} from "../../src/types.js";
+import {IBls, PointFormat, SignatureSet} from "../../src/types.js";
 import {concatUint8Arrays, hexToBytes} from "../../src/helpers/index.js";
 import {randomMessage} from "../util.js";
 
@@ -99,6 +99,30 @@ export function runValidationTests(bls: IBls): void {
         expect(bls.verify(pk, msg, infinitySig)).equals(false);
         expect(await bls.asyncVerify(pk, msg, infinitySig)).equals(false);
       });
+
+      it("Signature.fromBytes decodes an uncompressed signature", () => {
+        const signature = sk.sign(msg);
+        const uncompressed = signature.toBytes(PointFormat.uncompressed);
+        expect(bls.Signature.fromBytes(uncompressed).toHex()).equals(signature.toHex());
+      });
+
+      for (const length of [0, 1, 96, 192]) {
+        it(`Signature.fromBytes rejects ${length} zero bytes`, () => {
+          expect(() => bls.Signature.fromBytes(new Uint8Array(length))).to.throw();
+        });
+      }
+
+      it("aggregateSignatures rejects zero bytes", () => {
+        for (const length of [0, 96]) {
+          expect(() => bls.aggregateSignatures([new Uint8Array(length), sig]), `length ${length}`).to.throw();
+        }
+      });
+
+      for (const length of [0, 1, 48, 96]) {
+        it(`PublicKey.fromBytes rejects ${length} zero bytes`, () => {
+          expect(() => bls.PublicKey.fromBytes(new Uint8Array(length))).to.throw();
+        });
+      }
     });
 
     describe("verifyMultiple", () => {
