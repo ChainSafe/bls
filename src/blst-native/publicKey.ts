@@ -28,7 +28,7 @@ export class PublicKey implements IPublicKey {
 
   static convertToBlstPublicKeyArg(publicKey: PublicKeyArg): blst.PublicKey {
     // need to cast to blst-native key instead of IPublicKey
-    return publicKey instanceof Uint8Array ? blst.PublicKey.fromBytes(publicKey) : (publicKey as PublicKey).value;
+    return publicKey instanceof Uint8Array ? blst.PublicKey.fromBytes(publicKey, true) : (publicKey as PublicKey).value;
   }
 
   /**

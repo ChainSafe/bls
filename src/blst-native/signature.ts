@@ -28,28 +28,18 @@ export class Signature implements ISignature {
   }
 
   static verifyMultipleSignatures(sets: SignatureSet[]): boolean {
-    return blst.verifyMultipleAggregateSignatures(
-      sets.map((set) => ({
-        msg: set.message,
-        pk: PublicKey.convertToBlstPublicKeyArg(set.publicKey),
-        sig: Signature.convertToBlstSignatureArg(set.signature),
-      }))
-    );
+    return blst.verifyMultipleAggregateSignatures(Signature.convertToBlstSignatureSets(sets), true, true);
   }
 
   static async asyncVerifyMultipleSignatures(sets: SignatureSet[]): Promise<boolean> {
-    return blst.verifyMultipleAggregateSignatures(
-      sets.map((set) => ({
-        msg: set.message,
-        pk: PublicKey.convertToBlstPublicKeyArg(set.publicKey),
-        sig: Signature.convertToBlstSignatureArg(set.signature),
-      }))
-    );
+    return blst.verifyMultipleAggregateSignatures(Signature.convertToBlstSignatureSets(sets), true, true);
   }
 
   static convertToBlstSignatureArg(signature: SignatureArg): blst.Signature {
     // Need to cast to blst-native Signature instead of ISignature
-    return signature instanceof Uint8Array ? blst.Signature.fromBytes(signature) : (signature as Signature).value;
+    return signature instanceof Uint8Array
+      ? blst.Signature.fromBytes(signature, true, false)
+      : (signature as Signature).value;
   }
 
   /**
@@ -57,6 +47,23 @@ export class Signature implements ISignature {
    */
   private static friendBuild(sig: blst.Signature): Signature {
     return new Signature(sig);
+  }
+
+  /**
+   * Public keys and signatures are validated by `verifyMultipleAggregateSignatures`
+   */
+  private static convertToBlstSignatureSets(sets: SignatureSet[]): blst.SignatureSet[] {
+    return sets.map((set) => ({
+      msg: set.message,
+      pk:
+        set.publicKey instanceof Uint8Array
+          ? blst.PublicKey.fromBytes(set.publicKey, false)
+          : (set.publicKey as PublicKey)["value"],
+      sig:
+        set.signature instanceof Uint8Array
+          ? blst.Signature.fromBytes(set.signature, false)
+          : (set.signature as Signature).value,
+    }));
   }
 
   verify(publicKey: PublicKeyArg, message: Uint8Array): boolean {
