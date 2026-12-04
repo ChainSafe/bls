@@ -1,6 +1,6 @@
 import {expect} from "chai";
 import {IBls, SignatureSet} from "../../src/types.js";
-import {hexToBytes} from "../../src/helpers/index.js";
+import {concatUint8Arrays, hexToBytes} from "../../src/helpers/index.js";
 import {randomMessage} from "../util.js";
 
 /* eslint-disable max-len */
@@ -102,6 +102,11 @@ export function runValidationTests(bls: IBls): void {
     });
 
     describe("verifyMultiple", () => {
+      const sk2 = bls.SecretKey.fromKeygen();
+      const pk2 = sk2.toPublicKey().toBytes();
+      const msg2 = randomMessage();
+      const aggSig = bls.aggregateSignatures([sig, sk2.sign(msg2).toBytes()]);
+
       it("verifies a single public key", async () => {
         expect(bls.verifyMultiple([pk], [msg], sig)).equals(true, "functional");
         expect(await bls.asyncVerifyMultiple([pk], [msg], sig)).equals(true, "functional async");
@@ -112,6 +117,23 @@ export function runValidationTests(bls: IBls): void {
 
       it("rejects a single public key with a signature at infinity", () => {
         expect(bls.verifyMultiple([pk], [msg], infinitySig)).equals(false);
+      });
+
+      it("verifies 32 byte messages", () => {
+        expect(bls.verifyMultiple([pk, pk2], [msg, msg2], aggSig)).equals(true);
+      });
+
+      it("returns false for messages that are not 32 bytes", async () => {
+        const cases = [
+          [concatUint8Arrays([msg, msg2]), new Uint8Array(0)],
+          [msg.slice(0, 16), concatUint8Arrays([msg.slice(16), msg2])],
+        ];
+        for (const [i, messages] of cases.entries()) {
+          expect(bls.verifyMultiple([pk, pk2], messages, aggSig)).equals(false, `functional, case ${i}`);
+          expect(await bls.asyncVerifyMultiple([pk, pk2], messages, aggSig)).equals(false, `async, case ${i}`);
+          const signature = bls.Signature.fromBytes(aggSig);
+          expect(signature.verifyMultiple([pk, pk2], messages)).equals(false, `class, case ${i}`);
+        }
       });
     });
   });

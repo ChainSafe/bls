@@ -6,6 +6,8 @@ import {SignatureSet, PointFormat, Signature as ISignature, CoordType, PublicKey
 import {EmptyAggregateError, InvalidLengthError, InvalidOrderError} from "../errors.js";
 import {SIGNATURE_LENGTH_COMPRESSED, SIGNATURE_LENGTH_UNCOMPRESSED} from "../constants.js";
 
+const MESSAGE_LENGTH = 32;
+
 export class Signature implements ISignature {
   readonly value: SignatureType;
 
@@ -98,6 +100,10 @@ export class Signature implements ISignature {
     }
 
     validateBytes(messages, "message");
+
+    if (messages.some((message) => message.length !== MESSAGE_LENGTH)) {
+      return false;
+    }
 
     return this.value.aggregateVerifyNoCheck(
       publicKeys.map(PublicKey.convertToPublicKeyType),
