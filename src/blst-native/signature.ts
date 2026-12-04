@@ -10,7 +10,7 @@ export class Signature implements ISignature {
   /** @param type Defaults to `CoordType.affine` */
   static fromBytes(bytes: Uint8Array, type?: CoordType, validate = true): Signature {
     // need to hack the CoordType so @chainsafe/blst is not a required dep
-    const sig = blst.Signature.fromBytes(bytes, validate);
+    const sig = blst.Signature.fromBytes(bytes, validate, false);
     return new Signature(sig);
   }
 
@@ -67,9 +67,6 @@ export class Signature implements ISignature {
   }
 
   verify(publicKey: PublicKeyArg, message: Uint8Array): boolean {
-    // TODO (@matthewkeil) The note in aggregateVerify and the checks in this method
-    // do not seem to go together. Need to check the spec further.
-
     // Individual infinity signatures are NOT okay. Aggregated signatures MAY be infinity
     try {
       this.value.sigValidate(true);
@@ -84,13 +81,10 @@ export class Signature implements ISignature {
   }
 
   verifyMultiple(publicKeys: PublicKeyArg[], messages: Uint8Array[]): boolean {
-    return this.aggregateVerify(publicKeys, messages, false);
+    return blst.aggregateVerify(messages, publicKeys.map(PublicKey.convertToBlstPublicKeyArg), this.value);
   }
 
   async asyncVerify(publicKey: PublicKeyArg, message: Uint8Array): Promise<boolean> {
-    // TODO (@matthewkeil) The note in aggregateVerify and the checks in this method
-    // do not seem to go together. Need to check the spec further.
-
     // Individual infinity signatures are NOT okay. Aggregated signatures MAY be infinity
     try {
       this.value.sigValidate(true);
@@ -105,7 +99,8 @@ export class Signature implements ISignature {
   }
 
   async asyncVerifyMultiple(publicKeys: PublicKeyArg[], messages: Uint8Array[]): Promise<boolean> {
-    return this.aggregateVerify(publicKeys, messages, true);
+    // blst doesn't expose an async version of aggregateVerify, so we use the sync one
+    return blst.aggregateVerify(messages, publicKeys.map(PublicKey.convertToBlstPublicKeyArg), this.value);
   }
 
   toBytes(format?: PointFormat): Uint8Array {
@@ -122,38 +117,5 @@ export class Signature implements ISignature {
 
   multiplyBy(_bytes: Uint8Array): Signature {
     throw new Error("Not implemented");
-  }
-
-  private aggregateVerify<T extends false>(publicKeys: PublicKeyArg[], messages: Uint8Array[], runAsync: T): boolean;
-  private aggregateVerify<T extends true>(
-    publicKeys: PublicKeyArg[],
-    messages: Uint8Array[],
-    runAsync: T
-  ): Promise<boolean>;
-  private aggregateVerify<T extends boolean>(
-    publicKeys: PublicKeyArg[],
-    messages: Uint8Array[],
-    runAsync: T
-  ): Promise<boolean> | boolean {
-    // TODO (@matthewkeil) The note in verify and the checks in this method
-    // do not seem to go together. Need to check the spec further.
-
-    // If this set is simply an infinity signature and infinity publicKey then skip verification.
-    // This has the effect of always declaring that this sig/publicKey combination is valid.
-    // for Eth2.0 specs tests
-    if (publicKeys.length === 1) {
-      const publicKey = publicKeys[0];
-      // eslint-disable-next-line prettier/prettier
-      const pk: PublicKey = publicKey instanceof Uint8Array 
-        ? PublicKey.fromBytes(publicKey) 
-        : (publicKey as PublicKey); // need to cast to blst-native key instead of IPublicKey
-      // @ts-expect-error Need to hack type to get access to the private `value`
-      if (this.value.isInfinity() && pk.value.isInfinity()) {
-        return runAsync ? Promise.resolve(true) : true;
-      }
-    }
-
-    // blst doesn't expose an async version of aggregateVerify, so we use the sync one
-    return blst.aggregateVerify(messages, publicKeys.map(PublicKey.convertToBlstPublicKeyArg), this.value);
   }
 }

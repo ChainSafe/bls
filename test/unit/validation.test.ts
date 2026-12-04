@@ -90,6 +90,29 @@ export function runValidationTests(bls: IBls): void {
       it("aggregateSignatures rejects a signature not in subgroup", () => {
         expect(() => bls.aggregateSignatures([hexToBytes(G2_POINT_NOT_IN_SUBGROUP), sig])).to.throw();
       });
+
+      it("Signature.fromBytes decodes a signature at infinity", () => {
+        expect(bls.Signature.fromBytes(infinitySig).toHex()).equals(G2_POINT_AT_INFINITY);
+      });
+
+      it("verify rejects a signature at infinity", async () => {
+        expect(bls.verify(pk, msg, infinitySig)).equals(false);
+        expect(await bls.asyncVerify(pk, msg, infinitySig)).equals(false);
+      });
+    });
+
+    describe("verifyMultiple", () => {
+      it("verifies a single public key", async () => {
+        expect(bls.verifyMultiple([pk], [msg], sig)).equals(true, "functional");
+        expect(await bls.asyncVerifyMultiple([pk], [msg], sig)).equals(true, "functional async");
+        const signature = bls.Signature.fromBytes(sig);
+        expect(signature.verifyMultiple([bls.PublicKey.fromBytes(pk)], [msg])).equals(true, "class");
+        expect(await signature.asyncVerifyMultiple([bls.PublicKey.fromBytes(pk)], [msg])).equals(true, "class async");
+      });
+
+      it("rejects a single public key with a signature at infinity", () => {
+        expect(bls.verifyMultiple([pk], [msg], infinitySig)).equals(false);
+      });
     });
   });
 }
