@@ -23,4 +23,14 @@ describe("helpers / hex", () => {
       expect(_hex).to.equal(hex);
     });
   }
+
+  it("hexToBytes accepts uppercase 0X prefix", () => {
+    expect(hexToBytes("0X0102abcd")).to.deep.equal(new Uint8Array([0x01, 0x02, 0xab, 0xcd]));
+  });
+
+  it("hexToBytes rejects non-hex characters", () => {
+    for (const invalid of ["0xzzzz", "0x1g", "0x-1", "0x01 2"]) {
+      expect(() => hexToBytes(invalid)).to.throw("hexToBytes:invalid hex string");
+    }
+  });
 });
