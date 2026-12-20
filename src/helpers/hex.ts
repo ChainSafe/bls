@@ -3,12 +3,16 @@
  * From https://github.com/herumi/bls-eth-wasm/blob/04eedb77aa96e66b4f65a0ab477228adf8090c36/src/bls.js#L62
  */
 export function hexToBytes(hex: string): Uint8Array {
-  if (hex.startsWith("0x")) {
+  if (hex.startsWith("0x") || hex.startsWith("0X")) {
     hex = hex.slice(2);
   }
 
   if (hex.length & 1) {
     throw Error("hexToBytes:length must be even " + hex.length);
+  }
+
+  if (!/^[0-9a-fA-F]*$/.test(hex)) {
+    throw Error("hexToBytes:invalid hex string");
   }
 
   const n = hex.length / 2;
